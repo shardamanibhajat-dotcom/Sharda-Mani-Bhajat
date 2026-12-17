@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Neon Dash — Nova Prism</title>
+<meta name="claude:search" content="Neon Dash: Nova Prism is a one-button endless runner for the browser. Pick Nova Prism (triple jump) or Volt Cube (double jump), then tap, click or press Space to jump over neon cores and pillars and under drones. Glowing synthwave look with particle trails, speed that keeps rising and a saved best score. Similar to Geometry Dash. Menu text is in Hindi.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<style>
+  :root {
+    --bg: #efeaff;
+    --fg: #1a1033;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #060312; --fg: #ffffff; }
+  }
+  :root[data-theme="dark"] { --bg: #060312; --fg: #ffffff; }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: system-ui, -apple-system, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .game-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 900px;
+    aspect-ratio: 16 / 9;
+    color: #fff;
+    background: radial-gradient(circle at 50% 20%, #1a0b3b 0%, #070314 70%);
+    border: 2px solid rgba(0, 243, 255, 0.35);
+    border-radius: 14px;
+    box-shadow: 0 0 35px rgba(0, 243, 255, 0.2), inset 0 0 30px rgba(255, 0, 200, 0.12);
+    overflow: hidden;
+  }
+  canvas { width: 100%; height: 100%; display: block; touch-action: manipulation; }
+  .hud {
+    position: absolute;
+    top: 14px; left: 18px; right: 18px;
+    display: flex;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 18px;
+    letter-spacing: 1px;
+    text-shadow: 0 0 10px rgba(0, 243, 255, 0.8);
+    pointer-events: none;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(6, 3, 18, 0.82);
+    backdrop-filter: blur(6px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 20px;
+    text-align: center;
+  }
+  .overlay.hidden { display: none; }
+  h1 {
+    font-size: clamp(28px, 5vw, 48px);
+    background: linear-gradient(90deg, #00f3ff, #d946ef, #00f3ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 25px rgba(0, 243, 255, 0.45);
+    letter-spacing: 2px;
+  }
+  .subtitle { color: #cbd5e1; font-size: 14px; }
+  .char-select { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+  .char-card {
+    background: rgba(255, 255, 255, 0.06);
+    border: 2px solid rgba(255, 255, 255, 0.18);
+    border-radius: 12px;
+    padding: 12px 20px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    min-width: 150px;
+  }
+  .char-card:hover { transform: translateY(-2px); border-color: #00f3ff; }
+  .char-card.active {
+    background: rgba(0, 243, 255, 0.16);
+    border-color: #00f3ff;
+    box-shadow: 0 0 18px rgba(0, 243, 255, 0.45);
+  }
+  .char-card .name { font-weight: 700; font-size: 16px; margin-bottom: 4px; }
+  .char-card .perk { font-size: 12px; color: #94a3b8; }
+  .btn {
+    padding: 12px 34px;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #060312;
+    background: linear-gradient(90deg, #00f3ff, #ff4df0);
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 0 22px rgba(0, 243, 255, 0.55);
+    transition: transform 0.15s ease;
+  }
+  .btn:hover { transform: scale(1.05); }
+  .btn:active { transform: scale(0.97); }
+  .hint { font-size: 12px; color: #94a3b8; }
+</style>
+</head>
+<body>
+
+<div class="game-wrap">
+  <canvas id="gameCanvas" width="900" height="506"></canvas>
+
+  <div class="hud">
+    <div>SCORE: <span id="score">0</span></div>
+    <div>BEST: <span id="best">0</span></div>
+  </div>
+
+  <div id="overlay" class="overlay">
+    <h1 id="title">NEON DASH</h1>
+    <div id="subtitle" class="subtitle">अपना कैरेक्टर चुनें और नियॉन ब्लॉक से बचें</div>
+
+    <div class="char-select">
+      <div class="char-card active" data-char="nova" onclick="selectChar('nova')">
+        <div class="name">⚡ Nova Prism</div>
+        <div class="perk">Triple Jump • Crystal Armor</div>
+      </div>
+      <div class="char-card" data-char="volt" onclick="selectChar('volt')">
+        <div class="name">🔷 Volt Cube</div>
+        <div class="perk">Double Jump • Speed Spin</div>
+      </div>
+    </div>
+
+    <button id="playBtn" class="btn" onclick="startGame()">PLAY</button>
+    <div class="hint">जंप करने के लिए Screen Tap करें या Space / ↑ दबाएँ</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const scoreEl = document.getElementById('score');
+const bestEl = document.getElementById('best');
+const titleEl = document.getElementById('title');
+const subtitleEl = document.getElementById('subtitle');
+const playBtn = document.getElementById('playBtn');
+
+const W = canvas.width;
+const H = canvas.height;
+const GROUND_Y = H - 72;
+
+const novaSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="armor" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00f3ff"/>
+      <stop offset="50%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#ff2bd6"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <g filter="url(#glow)">
+    <polygon points="55,10 72,22 65,38 46,34 44,18" fill="url(#armor)" stroke="#fff" stroke-width="1.5"/>
+    <polygon points="48,14 36,6 42,20" fill="#ff2bd6"/>
+    <polygon points="62,16 74,8 68,22" fill="#00f3ff"/>
+    <polygon points="46,35 66,38 60,64 42,60" fill="#1e1038" stroke="#00f3ff" stroke-width="2"/>
+    <polygon points="50,42 61,44 54,54" fill="url(#armor)"/>
+    <path d="M44,40 L26,52 L32,59 L46,48" fill="#1e1038" stroke="#ff2bd6" stroke-width="2"/>
+    <path d="M62,40 L80,48 L76,56 L60,48" fill="#1e1038" stroke="#00f3ff" stroke-width="2"/>
+    <path d="M46,62 L30,86 L40,90 L52,66" fill="#1e1038" stroke="#00f3ff" stroke-width="2"/>
+    <path d="M56,62 L76,82 L68,89 L52,66" fill="#1e1038" stroke="#ff2bd6" stroke-width="2"/>
+  </g>
+</svg>`;
+
+const voltSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="cubeG" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00f3ff"/>
+      <stop offset="100%" stop-color="#0066ff"/>
+    </linearGradient>
+    <filter id="g2"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <g filter="url(#g2)">
+    <rect x="14" y="14" width="72" height="72" rx="14" fill="#0d1b3e" stroke="url(#cubeG)" stroke-width="6"/>
+    <rect x="28" y="28" width="44" height="44" rx="6" fill="url(#cubeG)"/>
+    <rect x="40" y="40" width="20" height="20" rx="3" fill="#ffffff"/>
+  </g>
+</svg>`;
+
+const novaImg = new Image();
+novaImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(novaSvg);
+
+const voltImg = new Image();
+voltImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(voltSvg);
+
+let selectedChar = 'nova';
+let running = false;
+let score = 0;
+let best = 0;
+try { best = Number(localStorage.getItem('neon_dash_best') || 0); } catch (e) {}
+bestEl.textContent = best;
+
+let speed = 6.5;
+let frame = 0;
+let obstacles = [];
+let particles = [];
+let stars = Array.from({ length: 45 }, () => ({
+  x: Math.random() * W,
+  y: Math.random() * (GROUND_Y - 20),
+  r: Math.random() * 2 + 0.5,
+  s: Math.random() * 1.5 + 0.3
+}));
+
+const player = {
+  x: 120,
+  y: GROUND_Y - 64,
+  w: 56,
+  h: 64,
+  vy: 0,
+  gravity: 0.72,
+  jumpForce: -13.5,
+  jumpsLeft: 3,
+  maxJumps: 3,
+  angle: 0,
+  grounded: true
+};
+
+function selectChar(char) {
+  selectedChar = char;
+  document.querySelectorAll('.char-card').forEach(c => {
+    c.classList.toggle('active', c.dataset.char === char);
+  });
+}
+
+function startGame() {
+  overlay.classList.add('hidden');
+  running = true;
+  score = 0;
+  speed = 6.5;
+  frame = 0;
+  obstacles = [];
+  particles = [];
+  player.maxJumps = selectedChar === 'nova' ? 3 : 2;
+  player.jumpsLeft = player.maxJumps;
+  player.y = GROUND_Y - player.h;
+  player.vy = 0;
+  player.angle = 0;
+  player.grounded = true;
+  scoreEl.textContent = '0';
+  requestAnimationFrame(loop);
+}
+
+function jump() {
+  if (!running) return;
+  if (player.jumpsLeft > 0) {
+    player.vy = player.jumpForce;
+    player.grounded = false;
+    player.jumpsLeft--;
+    spawnParticles(player.x + player.w / 2, player.y + player.h, selectedChar === 'nova' ? '#ff2bd6' : '#00f3ff', 10);
+  }
+}
+
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.7) * 6,
+      vy: (Math.random() - 0.5) * 6,
+      life: 1,
+      size: Math.random() * 4 + 2,
+      color
+    });
+  }
+}
+
+function spawnObstacle() {
+  const types = ['core', 'pillar', 'drone'];
+  const type = types[Math.floor(Math.random() * types.length)];
+  if (type === 'core') {
+    obstacles.push({ type, x: W + 20, y: GROUND_Y - 46, w: 46, h: 46 });
+  } else if (type === 'pillar') {
+    const h = 72 + Math.random() * 24;
+    obstacles.push({ type, x: W + 20, y: GROUND_Y - h, w: 34, h });
+  } else {
+    const y = GROUND_Y - 120 - Math.random() * 60;
+    obstacles.push({ type, x: W + 20, y, w: 54, h: 32 });
+  }
+}
+
+function drawBackground() {
+  ctx.clearRect(0, 0, W, H);
+
+  ctx.fillStyle = 'rgba(0, 243, 255, 0.7)';
+  stars.forEach(st => {
+    st.x -= st.s * (speed / 6);
+    if (st.x < 0) st.x = W;
+    ctx.beginPath();
+    ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  ctx.strokeStyle = 'rgba(217, 70, 239, 0.25)';
+  ctx.lineWidth = 1.5;
+  const offset = (frame * speed) % 60;
+  for (let x = -offset; x < W; x += 60) {
+    ctx.beginPath();
+    ctx.moveTo(x, GROUND_Y);
+    ctx.lineTo(x - 45, H);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(0, GROUND_Y);
+  ctx.lineTo(W, GROUND_Y);
+  ctx.strokeStyle = '#00f3ff';
+  ctx.lineWidth = 3;
+  ctx.shadowColor = '#00f3ff';
+  ctx.shadowBlur = 14;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+}
+
+function drawObstacle(o) {
+  ctx.save();
+  if (o.type === 'core') {
+    ctx.fillStyle = '#190a2e';
+    ctx.strokeStyle = '#ff2bd6';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#ff2bd6';
+    ctx.shadowBlur = 14;
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.strokeRect(o.x, o.y, o.w, o.h);
+    ctx.fillStyle = '#00f3ff';
+    ctx.fillRect(o.x + 12, o.y + 12, o.w - 24, o.h - 24);
+  } else if (o.type === 'pillar') {
+    const grad = ctx.createLinearGradient(o.x, o.y, o.x, o.y + o.h);
+    grad.addColorStop(0, '#00f3ff');
+    grad.addColorStop(1, '#ff2bd6');
+    ctx.fillStyle = grad;
+    ctx.shadowColor = '#00f3ff';
+    ctx.shadowBlur = 16;
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.fillStyle = '#090318';
+    ctx.fillRect(o.x + 6, o.y + 8, o.w - 12, o.h - 16);
+  } else {
+    ctx.fillStyle = '#240b38';
+    ctx.strokeStyle = '#ff5e00';
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = '#ff5e00';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.roundRect(o.x, o.y, o.w, o.h, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#00f3ff';
+    ctx.beginPath();
+    ctx.arc(o.x + o.w / 2, o.y + o.h / 2, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawPlayer() {
+  ctx.save();
+  ctx.translate(player.x + player.w / 2, player.y + player.h / 2);
+  if (!player.grounded) {
+    player.angle += selectedChar === 'nova' ? 0.12 : 0.18;
+    ctx.rotate(player.angle);
+  } else {
+    player.angle = 0;
+  }
+  ctx.shadowColor = selectedChar === 'nova' ? '#ff2bd6' : '#00f3ff';
+  ctx.shadowBlur = 16;
+  const img = selectedChar === 'nova' ? novaImg : voltImg;
+  ctx.drawImage(img, -player.w / 2, -player.h / 2, player.w, player.h);
+  ctx.restore();
+}
+
+function hit(a, b) {
+  const pad = 8;
+  return (
+    a.x + pad < b.x + b.w - pad &&
+    a.x + a.w - pad > b.x + pad &&
+    a.y + pad < b.y + b.h - pad &&
+    a.y + a.h - pad > b.y + pad
+  );
+}
+
+function gameOver() {
+  running = false;
+  if (score > best) {
+    best = score;
+    try { localStorage.setItem('neon_dash_best', best); } catch (e) {}
+    bestEl.textContent = best;
+  }
+  titleEl.textContent = 'GAME OVER';
+  subtitleEl.textContent = `आपका स्कोर: ${score} • दोबारा खेलने के लिए PLAY दबाएँ`;
+  playBtn.textContent = 'PLAY AGAIN';
+  overlay.classList.remove('hidden');
+}
+
+function loop() {
+  if (!running) return;
+  frame++;
+  speed = Math.min(13, 6.5 + frame / 900);
+
+  player.vy += player.gravity;
+  player.y += player.vy;
+  if (player.y >= GROUND_Y - player.h) {
+    player.y = GROUND_Y - player.h;
+    player.vy = 0;
+    player.grounded = true;
+    player.jumpsLeft = player.maxJumps;
+  }
+
+  if (frame % 3 === 0) {
+    particles.push({
+      x: player.x + 10,
+      y: player.y + player.h / 2 + (Math.random() - 0.5) * 20,
+      vx: -speed * 0.6,
+      vy: (Math.random() - 0.5) * 1.5,
+      life: 0.9,
+      size: 3,
+      color: selectedChar === 'nova' ? '#ff2bd6' : '#00f3ff'
+    });
+  }
+
+  const interval = Math.max(55, Math.floor(110 - speed * 3.5));
+  if (frame % interval === 0) spawnObstacle();
+
+  drawBackground();
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= 0.04;
+    if (p.life <= 0) particles.splice(i, 1);
+    else {
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const o = obstacles[i];
+    o.x -= speed;
+    drawObstacle(o);
+    if (hit(player, o)) {
+      spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#ff2bd6', 25);
+      gameOver();
+      return;
+    }
+    if (o.x + o.w < 0) {
+      obstacles.splice(i, 1);
+      score += 10;
+      scoreEl.textContent = score;
+    }
+  }
+
+  drawPlayer();
+  requestAnimationFrame(loop);
+}
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'ArrowUp') {
+    e.preventDefault();
+    jump();
+  }
+});
+canvas.addEventListener('pointerdown', jump);
+</script>
+</body>
+</html>
